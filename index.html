@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BUILD LOG">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>BUILD LOG</title>
+<style>
+:root{
+  --bg:#f3f4f6;--card:#fff;--text:#111827;--muted:#6b7280;
+  --line:#e5e7eb;--accent:#111827;--ok:#047857;--warn:#b45309;--danger:#b91c1c;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans JP",sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(243,244,246,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.wrap{max-width:760px;margin:auto;padding:16px}
+h1{font-size:22px;margin:2px 0 4px}
+.sub{font-size:13px;color:var(--muted)}
+nav{display:flex;gap:8px;margin-top:12px}
+nav button{flex:1;border:0;border-radius:10px;padding:10px;background:#e5e7eb;font-weight:700}
+nav button.active{background:var(--accent);color:white}
+section{display:none}.show{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0;box-shadow:0 3px 12px rgba(0,0,0,.04)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label{font-size:13px;color:var(--muted)}
+input,select,button{font:inherit}
+input[type="number"],input[type="date"],select{border:1px solid #d1d5db;border-radius:9px;padding:10px;background:white}
+input[type="number"]{width:92px}
+.btn{border:0;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer}
+.primary{background:var(--accent);color:white}.secondary{background:#e5e7eb}.danger{background:#fee2e2;color:var(--danger)}
+.exercise-title{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.exercise-title h3{font-size:17px;margin:0}
+.badge{font-size:12px;padding:4px 8px;border-radius:999px;background:#eef2ff}
+.grid{display:grid;grid-template-columns:1fr repeat(3,70px);gap:8px;margin-top:12px;align-items:center}
+.grid input{width:70px;text-align:center}
+.hint{font-size:13px;color:var(--muted);margin-top:10px}
+.reco{margin-top:10px;padding:10px;border-radius:10px;background:#ecfdf5;color:var(--ok);font-weight:700;font-size:14px}
+.reco.wait{background:#fff7ed;color:var(--warn)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.history-item{border-top:1px solid var(--line);padding:12px 0}
+.history-item:first-child{border-top:0}
+.small{font-size:12px;color:var(--muted)}
+canvas{width:100%;height:260px;border:1px solid var(--line);border-radius:10px;background:white}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+footer{padding:20px 0 40px;text-align:center;color:var(--muted);font-size:12px}
+@media(max-width:520px){
+  .wrap{padding:12px}
+  .grid{grid-template-columns:1fr repeat(3,58px);gap:6px}
+  .grid input{width:58px;padding:8px 4px}
+  input[type="number"]{width:82px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>BUILD LOG</h1>
+    <div class="sub">5種目＋追加2種目／重量・回数を記録して少しずつ伸ばす</div>
+    <nav>
+      <button class="active" data-tab="today">今日</button>
+      <button data-tab="history">履歴</button>
+      <button data-tab="chart">推移</button>
+      <button data-tab="settings">設定</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+<section id="today" class="show">
+  <div class="card">
+    <div class="row">
+      <div><label>トレーニング日</label><br><input id="workoutDate" type="date"></div>
+      <div><label>メモ</label><br><input id="workoutNote" placeholder="体調・食事など" style="width:220px"></div>
+    </div>
+  </div>
+  <div id="exerciseList"></div>
+  <button class="btn primary" id="saveWorkout" style="width:100%">今日の記録を保存</button>
+</section>
+
+<section id="history">
+  <div class="card">
+    <div class="row">
+      <select id="historyFilter"></select>
+      <button class="btn secondary" id="clearFilter">全種目</button>
+    </div>
+  </div>
+  <div id="historyList"></div>
+</section>
+
+<section id="chart">
+  <div class="card">
+    <div class="row">
+      <select id="chartExercise"></select>
+      <select id="chartMetric">
+        <option value="weight">重量</option>
+        <option value="volume">総負荷（重量×回数）</option>
+        <option value="reps">合計回数</option>
+      </select>
+    </div>
+    <div style="margin-top:14px"><canvas id="progressChart" width="700" height="300"></canvas></div>
+  </div>
+</section>
+
+<section id="settings">
+  <div class="card">
+    <h3 style="margin-top:0">データ管理</h3>
+    <div class="toolbar">
+      <button class="btn secondary" id="exportBtn">JSONで書き出す</button>
+      <label class="btn secondary" style="display:inline-block;color:var(--text)">
+        JSONを読み込む
+        <input id="importFile" type="file" accept=".json" hidden>
+      </label>
+      <button class="btn danger" id="resetBtn">全データ削除</button>
+    </div>
+    <div class="hint">記録はこの端末のブラウザ内に保存されます。機種変更前は書き出してください。</div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">進め方</h3>
+    <div class="hint" style="font-size:14px;line-height:1.8">
+      ① 同じ重量で回数を増やす<br>
+      ② 3セットすべて上限回数に達したら重量を上げる<br>
+      ③ 重量を上げたら下限回数付近から再スタート<br>
+      ④ 通常は「あと1〜2回できる」余裕を残す
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>BUILD LOG｜端末内保存・ログイン不要</footer>
+
+<script>
+const EXERCISES = [
+ {id:"bench",name:"ベンチプレス",min:6,max:10,sets:3,step:2.5,extra:false},
+ {id:"lat",name:"ラットプルダウン",min:8,max:12,sets:3,step:5,extra:false},
+ {id:"row",name:"シーテッドロー",min:8,max:12,sets:3,step:5,extra:false},
+ {id:"leg",name:"レッグプレス",min:10,max:15,sets:3,step:10,extra:false},
+ {id:"shoulder",name:"ショルダープレス",min:8,max:12,sets:3,step:2.5,extra:false},
+ {id:"incline",name:"追加① インクラインチェストプレス",min:8,max:12,sets:3,step:2.5,extra:true},
+ {id:"fly",name:"追加② ペックフライ",min:10,max:15,sets:2,step:2.5,extra:true}
+];
+const KEY="fullBodyWorkoutRecordsV1";
+let records=JSON.parse(localStorage.getItem(KEY)||"[]");
+
+const $=s=>document.querySelector(s);
+const today=()=>new Date().toISOString().slice(0,10);
+$("#workoutDate").value=today();
+
+function lastRecord(exId){
+ for(let i=records.length-1;i>=0;i--){
+   const x=records[i].items.find(v=>v.exerciseId===exId);
+   if(x) return x;
+ }
+ return null;
+}
+function recommendation(ex,item){
+ const reps=item.reps.filter(n=>n>0);
+ if(reps.length<ex.sets) return "全セット入力すると判定します";
+ if(reps.every(n=>n>=ex.max)) return `次回は ${Number(item.weight)+ex.step}kg を目安に`;
+ const next=Math.min(ex.max, Math.max(...reps)+1);
+ return `次回も ${item.weight}kg、どこか1セットで ${next}回を狙う`;
+}
+function renderToday(){
+ const box=$("#exerciseList"); box.innerHTML="";
+ EXERCISES.forEach(ex=>{
+   const prev=lastRecord(ex.id);
+   const card=document.createElement("div");
+   card.className="card";
+   card.innerHTML=`
+    <div class="exercise-title">
+      <h3>${ex.name}</h3>
+      <span class="badge">${ex.min}〜${ex.max}回 × ${ex.sets}セット</span>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label>重量<br><input type="number" step="0.5" min="0" class="weight" data-id="${ex.id}" value="${prev?.weight??""}"> kg</label>
+      ${ex.extra?`<label style="margin-left:auto"><input type="checkbox" class="doExtra" data-id="${ex.id}"> 今日やる</label>`:""}
+    </div>
+    <div class="grid">
+      <div class="small">回数</div>
+      ${Array.from({length:ex.sets},(_,i)=>`<div class="small">${i+1}セット</div>`).join("")}
+      <div class="small">入力</div>
+      ${Array.from({length:ex.sets},(_,i)=>`<input type="number" min="0" max="99" class="rep" data-id="${ex.id}" data-set="${i}">`).join("")}
+    </div>
+    <div class="hint">前回：${prev?`${prev.weight}kg／${prev.reps.join("・")}回`:"記録なし"}</div>
+    <div class="reco wait" id="reco-${ex.id}">重量と回数を入力してください</div>`;
+   box.appendChild(card);
+ });
+ document.querySelectorAll(".weight,.rep").forEach(el=>el.addEventListener("input",updateReco));
+}
+function getFormItem(ex){
+ const weight=Number(document.querySelector(`.weight[data-id="${ex.id}"]`)?.value||0);
+ const reps=Array.from(document.querySelectorAll(`.rep[data-id="${ex.id}"]`)).map(x=>Number(x.value||0));
+ return {exerciseId:ex.id,weight,reps};
+}
+function updateReco(e){
+ const id=e.target.dataset.id, ex=EXERCISES.find(x=>x.id===id), item=getFormItem(ex);
+ const el=$("#reco-"+id);
+ if(!item.weight || item.reps.some(n=>!n)){el.textContent="重量と全セットの回数を入力してください";el.className="reco wait";return}
+ el.textContent=recommendation(ex,item);
+ el.className=item.reps.every(n=>n>=ex.max)?"reco":"reco wait";
+}
+$("#saveWorkout").addEventListener("click",()=>{
+ const items=[];
+ for(const ex of EXERCISES){
+   if(ex.extra && !document.querySelector(`.doExtra[data-id="${ex.id}"]`).checked) continue;
+   const item=getFormItem(ex);
+   if(!item.weight || item.reps.some(n=>!n)) {
+     alert(`${ex.name} の重量と全セット回数を入力してください。`);
+     return;
+   }
+   items.push(item);
+ }
+ records.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),date:$("#workoutDate").value,note:$("#workoutNote").value.trim(),items});
+ records.sort((a,b)=>a.date.localeCompare(b.date));
+ localStorage.setItem(KEY,JSON.stringify(records));
+ alert("保存しました");
+ $("#workoutNote").value="";
+ document.querySelectorAll(".rep").forEach(x=>x.value="");
+ document.querySelectorAll(".doExtra").forEach(x=>x.checked=false);
+ renderToday(); renderHistory(); drawChart();
+});
+
+function fillSelects(){
+ const opts='<option value="">全種目</option>'+EXERCISES.map(x=>`<option value="${x.id}">${x.name}</option>`).join("");
+ $("#historyFilter").innerHTML=opts;
+ $("#chartExercise").innerHTML=EXERCISES.map(x=>`<option value="${x.id}">${x.name}</option>`).join("");
+}
+function renderHistory(){
+ const filter=$("#historyFilter").value;
+ const list=$("#historyList");
+ if(!records.length){list.innerHTML='<div class="card empty">まだ記録がありません</div>';return}
+ list.innerHTML=[...records].reverse().map(r=>{
+   const items=r.items.filter(i=>!filter||i.exerciseId===filter);
+   if(!items.length)return"";
+   return `<div class="card">
+    <div class="exercise-title"><h3>${r.date}</h3><button class="btn danger del" data-id="${r.id}" style="padding:7px 10px">削除</button></div>
+    ${r.note?`<div class="hint">${r.note}</div>`:""}
+    ${items.map(i=>{const ex=EXERCISES.find(x=>x.id===i.exerciseId);return `<div class="history-item"><b>${ex.name}</b><br>${i.weight}kg　${i.reps.join("・")}回<div class="small">${recommendation(ex,i)}</div></div>`}).join("")}
+   </div>`;
+ }).join("")||'<div class="card empty">該当記録がありません</div>';
+ document.querySelectorAll(".del").forEach(b=>b.onclick=()=>{
+   if(confirm("この日の記録を削除しますか？")){
+    records=records.filter(r=>r.id!==b.dataset.id);
+    localStorage.setItem(KEY,JSON.stringify(records));
+    renderHistory();renderToday();drawChart();
+   }
+ });
+}
+$("#historyFilter").addEventListener("change",renderHistory);
+$("#clearFilter").onclick=()=>{$("#historyFilter").value="";renderHistory()};
+
+function drawChart(){
+ const exId=$("#chartExercise").value;
+ const metric=$("#chartMetric").value;
+ const c=$("#progressChart"),ctx=c.getContext("2d");
+ ctx.clearRect(0,0,c.width,c.height);
+ const pts=[];
+ records.forEach(r=>{
+   const i=r.items.find(x=>x.exerciseId===exId);
+   if(i){
+     let v=i.weight;
+     if(metric==="volume") v=i.weight*i.reps.reduce((a,b)=>a+b,0);
+     if(metric==="reps") v=i.reps.reduce((a,b)=>a+b,0);
+     pts.push({date:r.date,value:v});
+   }
+ });
+ ctx.font="14px sans-serif";ctx.fillStyle="#6b7280";
+ if(!pts.length){ctx.fillText("記録がありません",20,35);return}
+ const pad={l:55,r:20,t:20,b:45};
+ const min=Math.min(...pts.map(p=>p.value)),max=Math.max(...pts.map(p=>p.value));
+ const lo=min===max?Math.max(0,min-1):min, hi=min===max?max+1:max;
+ ctx.strokeStyle="#e5e7eb";ctx.lineWidth=1;
+ for(let k=0;k<5;k++){
+   const y=pad.t+(c.height-pad.t-pad.b)*k/4;
+   ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(c.width-pad.r,y);ctx.stroke();
+   const val=(hi-(hi-lo)*k/4).toFixed(0);ctx.fillText(val,8,y+4);
+ }
+ const X=i=>pts.length===1?(pad.l+c.width-pad.r)/2:pad.l+(c.width-pad.l-pad.r)*i/(pts.length-1);
+ const Y=v=>pad.t+(hi-v)*(c.height-pad.t-pad.b)/(hi-lo);
+ ctx.strokeStyle="#111827";ctx.lineWidth=3;ctx.beginPath();
+ pts.forEach((p,i)=>{const x=X(i),y=Y(p.value);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+ ctx.fillStyle="#111827";
+ pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(X(i),Y(p.value),4,0,Math.PI*2);ctx.fill()});
+ ctx.fillStyle="#6b7280";
+ const show=pts.length<=6?pts:pts.filter((_,i)=>i===0||i===pts.length-1||i%Math.ceil(pts.length/5)===0);
+ show.forEach(p=>{const i=pts.indexOf(p);ctx.fillText(p.date.slice(5),X(i)-18,c.height-18)});
+}
+$("#chartExercise").addEventListener("change",drawChart);
+$("#chartMetric").addEventListener("change",drawChart);
+
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));
+ document.querySelectorAll("main section").forEach(x=>x.classList.toggle("show",x.id===b.dataset.tab));
+ if(b.dataset.tab==="chart")drawChart();
+});
+
+$("#exportBtn").onclick=()=>{
+ const blob=new Blob([JSON.stringify(records,null,2)],{type:"application/json"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="training-records.json";a.click();URL.revokeObjectURL(a.href);
+};
+$("#importFile").onchange=async e=>{
+ try{
+  const data=JSON.parse(await e.target.files[0].text());
+  if(!Array.isArray(data))throw new Error();
+  records=data;localStorage.setItem(KEY,JSON.stringify(records));
+  renderToday();renderHistory();drawChart();alert("読み込みました");
+ }catch{alert("正しいJSONファイルではありません");}
+};
+$("#resetBtn").onclick=()=>{
+ if(confirm("すべての記録を削除しますか？")){
+  records=[];localStorage.removeItem(KEY);renderToday();renderHistory();drawChart();
+ }
+};
+
+fillSelects();renderToday();renderHistory();drawChart();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./service-worker.js");
+}
+</script>
+</body>
+</html>
